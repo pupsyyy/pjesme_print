@@ -13,6 +13,8 @@ import re
 from pathlib import Path
 
 import pdfplumber
+
+import datum_ispisa
 from docx import Document
 from docx.shared import Pt, Cm, RGBColor, Twips
 from docx.enum.text import WD_ALIGN_PARAGRAPH
@@ -200,8 +202,8 @@ def parse_page(page):
             lines = list[str]
         notes      : list[str]   (redovi PRIJE prve sekcije, a iza Pjesmarica)
     """
-    # Dohvati sve riječi s pozicijama
-    words = page.extract_words(x_tolerance=3, y_tolerance=3)
+    # Dohvati sve riječi s pozicijama (bez datuma ispisa u gornjem rubu)
+    words = datum_ispisa.bez_oznake(page).extract_words(x_tolerance=3, y_tolerance=3)
     if not words:
         return None
 
@@ -472,6 +474,7 @@ def build_docx(songs, style=None):
             add_empty_line(doc, st)
             add_empty_line(doc, st)
         write_song(doc, song, add_page_break=add_break, style=st)
+    datum_ispisa.word_zaglavlje(doc, st.get("datum"))
     _maybe_watermark(doc, st, width_frac=0.58)
     return doc
 
@@ -561,6 +564,7 @@ def build_docx_compact(songs, style=None):
                 para.paragraph_format.left_indent = CHORUS_INDENT
             add_run(para, line, bold=chorus, italic=chorus,
                     size=st["body_size"], font=st["font"])
+    datum_ispisa.word_zaglavlje(doc, st.get("datum"))
     _maybe_watermark(doc, st, width_frac=0.42)
     return doc
 

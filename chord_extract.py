@@ -28,6 +28,7 @@ from collections import defaultdict
 import pdfplumber
 
 import opensans
+from datum_ispisa import je_oznaka
 
 # ── Profili rasporeda dviju verzija aplikacije ────────────────────────────────
 
@@ -502,6 +503,10 @@ def parse_page(page, prof_name=None):
     if not glyphs:
         return None
     W, H = float(page.width), float(page.height)
+    # datum ispisa u gornjem rubu (datum_ispisa) nije dio pjesme
+    glyphs = [g for g in glyphs if not je_oznaka(g["size"], g["baseline"])]
+    if not glyphs:
+        return None
     # brojevi stranica u donjoj margini (starija verzija) — preskoči
     page_num = [g for g in glyphs if g["baseline"] > H - LEFT - 15]
     page_numbers = bool(page_num) and all(g["text"].isdigit() for g in page_num)

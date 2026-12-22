@@ -13,6 +13,7 @@ from io import BytesIO
 from reportlab.lib.pagesizes import A4
 from reportlab.pdfgen import canvas as rl_canvas
 
+import datum_ispisa
 import opensans
 from chord_extract import LEFT, PROFILES
 
@@ -82,10 +83,11 @@ def layout_pair(text, chords, size, prof, left=LEFT, style="regular"):
 
 
 class _Writer:
-    def __init__(self, profile, page_numbers, first_page=1):
+    def __init__(self, profile, page_numbers, first_page=1, datum=None):
         self.prof_name = profile if profile in PROFILES else "v2"
         self.prof = PROFILES[self.prof_name]
         self.page_numbers = page_numbers
+        self.datum = datum
         self.buf = BytesIO()
         self.W, self.H = A4
         self.c = rl_canvas.Canvas(self.buf, pagesize=A4, pageCompression=1)
@@ -106,6 +108,7 @@ class _Writer:
         self.y = TOP
 
     def _finish_page(self):
+        datum_ispisa.nacrtaj(self.c, self.W, self.H, self.datum, LEFT)
         if self.page_numbers:
             s = str(self.page_no)
             # starija verzija: broj stranice dolje desno (Helvetica 12)
@@ -264,17 +267,18 @@ def _wrap(text, bold, size, avail):
     return lines
 
 
-def render_pdf(songs, profile=None, first_page=1):
+def render_pdf(songs, profile=None, first_page=1, datum=None):
     """Pjesme -> PDF (bytes) u izvornom izgledu; svaka pjesma na novoj stranici.
 
     profile: "v2"/"v1" ili None = profil zapisan uz pjesmu (izvor).
     first_page: broj prve stranice (starija verzija ispisuje brojeve).
+    datum: tekst u gornjem desnom kutu svake stranice (datum ispisa) ili None.
     """
     songs = list(songs)
     first = songs[0] if songs else {}
     lay = first.get("layout") or {}
     prof = profile or lay.get("profile") or "v2"
-    w = _Writer(prof, bool(lay.get("page_numbers")) and prof == "v1", first_page)
+    w = _Writer(prof, bool(lay.get("page_numbers")) and prof == "v1", first_page, datum)
     for s in songs:
         w.song(s)
     if not songs:

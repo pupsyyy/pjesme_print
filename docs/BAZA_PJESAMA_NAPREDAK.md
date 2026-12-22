@@ -259,3 +259,13 @@ PR #20 spojen (0bf8658). Stavka 9: stranica baze razdvojena iz songdb_web.py (25
 templates/baza.html (HTML + postavke sa servera: OMR, VOICES, VEROVIO_URL, NOTE_ACCEPT),
 static/baza.css, static/baza.js (?v=VERSION za osvježavanje predmemorije). Dockerfile kopira templates/.
 115 testova, Playwright bez grešaka.
+
+---
+# Faza 9 — datum ispisa (2026-12-22)
+Korisnik: "u svakoj print pjesme stavi i datum formiranja dokumenta, npr. u desni gornji kut".
+Novi modul datum_ispisa.py (danas() po Europe/Zagreb, crtanje 7,5 pt sivo, 19 pt od vrha).
+Gdje: chord_render.render_pdf(datum=) — /db/songs/<id>/pdf, /db/pdf, popis za misu (i naslovnica);
+pdf_writer klasični i kompaktni (gornja margina najmanje 26 pt kad je datum); Word u zaglavlju.
+Uvoz (chord_extract.parse_page, pdf_to_word.parse_page) preskače znakove < 8,5 pt u gornjih 26 pt,
+pa ponovni uvoz ispisa daje istu pjesmu (test). tzdata u requirements (zoneinfo u slim slici).
+tests/test_datum_ispisa.py: 11 testova; ukupno 120 prolazi. VERSION 2026.12.22.

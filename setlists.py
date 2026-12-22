@@ -16,6 +16,7 @@ import secrets
 from datetime import datetime, timezone
 
 import chord_render
+import datum_ispisa
 import opensans
 import songdb
 import transpose
@@ -243,8 +244,11 @@ def _hr_date(d):
         return d
 
 
-def cover_pdf(setlist):
-    """Naslovnica: naslov, datum i popis pjesama po dijelovima mise."""
+def cover_pdf(setlist, datum=None):
+    """Naslovnica: naslov, datum i popis pjesama po dijelovima mise.
+
+    datum: datum ispisa desno gore na svakoj stranici naslovnice (ili None).
+    """
     from reportlab.lib.pagesizes import A4
     from reportlab.pdfgen import canvas
 
@@ -263,6 +267,7 @@ def cover_pdf(setlist):
     y -= 14
     for it in setlist["items"]:
         if y < 70:
+            datum_ispisa.nacrtaj(c, W, H, datum, 60)
             c.showPage()
             y = H - 70
         c.setFont(bold, 12)
@@ -276,20 +281,24 @@ def cover_pdf(setlist):
         for row in setlist["note"].splitlines()[:12]:
             c.drawString(60, y, row[:100])
             y -= 14
+    datum_ispisa.nacrtaj(c, W, H, datum, 60)
     c.showPage()
     c.save()
     return buf.getvalue()
 
 
-def pdf(conn, setlist):
-    """Naslovnica + pjesme u izvornom izgledu (transponirane kako je zadano)."""
+def pdf(conn, setlist, datum=None):
+    """Naslovnica + pjesme u izvornom izgledu (transponirane kako je zadano).
+
+    datum: datum ispisa desno gore na svakoj stranici (ili None).
+    """
     import pypdfium2 as pdfium
 
-    cover = cover_pdf(setlist)
+    cover = cover_pdf(setlist, datum)
     items = songs(conn, setlist)
     if not items:
         return cover
-    body = chord_render.render_pdf([d for _it, d in items])
+    body = chord_render.render_pdf([d for _it, d in items], datum=datum)
     dst = pdfium.PdfDocument.new()
     for data in (cover, body):
         src = pdfium.PdfDocument(data)

@@ -21,6 +21,7 @@ from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.platypus import (BalancedColumns, PageBreak, Paragraph,
                                 SimpleDocTemplate, Spacer, Table, TableStyle)
 
+import datum_ispisa
 from pdf_to_word import CHORUS_TYPES, DIVIDER, FONT_CHOICES
 from watermark import faded_logo_png, normalize_level
 
@@ -52,6 +53,26 @@ def _watermark_drawer(style, page_w, page_h, width_frac):
         canvas.restoreState()
 
     return draw
+
+def _page_drawer(style, page_w, page_h, width_frac, margin):
+    """onPage: vodeni žig (ako je uključen) i datum ispisa desno gore."""
+    wm = _watermark_drawer(style, page_w, page_h, width_frac)
+    datum = style.get("datum")
+    if not wm and not datum:
+        return None
+
+    def draw(canvas, doc):
+        if wm:
+            wm(canvas, doc)
+        datum_ispisa.nacrtaj(canvas, page_w, page_h, datum, margin)
+
+    return draw
+
+
+def _top_margin(style, margin):
+    """S datumom ispisa sadržaj počinje ispod njega (mala margina 0,5 cm)."""
+    return max(margin, datum_ispisa.POJAS) if style.get("datum") else margin
+
 
 # Moguće lokacije fontova (Linux distribucije se razlikuju)
 _FONT_SEARCH_DIRS = [
@@ -166,12 +187,12 @@ def build_pdf_compact(songs, style):
     page_w, page_h = landscape(A4)
     doc = SimpleDocTemplate(
         buf, pagesize=landscape(A4), leftMargin=margin, rightMargin=margin,
-        topMargin=margin, bottomMargin=margin,
+        topMargin=_top_margin(style, margin), bottomMargin=margin,
         title="Pjesmarica", author="Pjesmarica konverter")
     cols = BalancedColumns(
         story, nCols=style["n_cols"], needed=1 * cm,
         spaceBefore=0, spaceAfter=0, leftPadding=0, rightPadding=col_gap / 2)
-    wm = _watermark_drawer(style, page_w, page_h, width_frac=0.42)
+    wm = _page_drawer(style, page_w, page_h, 0.42, margin)
     doc.build([cols], onFirstPage=wm, onLaterPages=wm) if wm else doc.build([cols])
     return buf.getvalue()
 
@@ -202,13 +223,13 @@ def build_pdf(songs, style):
     buf = BytesIO()
     doc = SimpleDocTemplate(
         buf, pagesize=A4, leftMargin=margin, rightMargin=margin,
-        topMargin=margin, bottomMargin=margin,
+        topMargin=_top_margin(style, margin), bottomMargin=margin,
         title="Pjesmarica", author="Pjesmarica konverter")
 
     def blank():
         return Spacer(1, line_h)
 
-    wm = _watermark_drawer(style, A4[0], A4[1], width_frac=0.58)
+    wm = _page_drawer(style, A4[0], A4[1], 0.58, margin)
 
     story = []
     for idx, song in enumerate(songs):

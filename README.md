@@ -21,6 +21,9 @@ urediš pjesme u pregledniku i preuzmeš **novi PDF ili Word**.
 - **Opcije**: font (Liberation Serif/Sans, FreeSerif/Sans — svi s punim
   hrvatskim dijakriticima), veličina teksta, broj stupaca, margine
 - **Izvoz**: PDF i Word (.docx)
+- **Datum ispisa**: svaka stranica ispisa (PDF i Word iz konvertera, PDF iz
+  baze i popis za misu) ima sitno gore desno datum izrade, npr. „22. 12. 2026.“
+  (hrvatsko vrijeme). Ponovni uvoz takvog PDF-a datum preskače.
 - **Vodeni žig**: logo blijedo iza teksta (ugrađeni Papa Band ili vlastiti
   PNG — „Postavi logo…", bijela pozadina se automatski ukloni; pamti se u
   pregledniku)

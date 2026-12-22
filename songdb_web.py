@@ -23,6 +23,7 @@ from flask import (Blueprint, Response, g, jsonify, make_response, request,
 import backup
 import chord_extract
 import chord_render
+import datum_ispisa
 import importjobs
 import musicxml
 import omr
@@ -310,7 +311,8 @@ def db_setlist_suggest():
 
 def _setlist_pdf(sl):
     name = _ascii_name(sl["title"] + ("_" + sl["date"] if sl["date"] else ""))
-    return _pdf_response(setlists.pdf(_conn(), sl), name, inline=request.args.get("inline") == "1")
+    return _pdf_response(setlists.pdf(_conn(), sl, datum_ispisa.danas()), name,
+                         inline=request.args.get("inline") == "1")
 
 
 @bp.get("/db/setlists/<int:setlist_id>/pdf")
@@ -736,7 +738,8 @@ def _song_pdf(song_id, inline):
     if data is None:
         return jsonify(error="Pjesma ne postoji."), 404
     name = _ascii_name(data["title"]) + (f"_{data['key']}" if _tr() and data.get("key") else "")
-    return _pdf_response(chord_render.render_pdf([data]), _ascii_name(name), inline)
+    return _pdf_response(chord_render.render_pdf([data], datum=datum_ispisa.danas()),
+                         _ascii_name(name), inline)
 
 
 @bp.get("/db/songs/<int:song_id>/pdf")
@@ -771,7 +774,7 @@ def db_many_pdf():
                          for i in ids[:500]) if s]
     if not songs:
         return jsonify(error="Nijedna pjesma nije odabrana."), 400
-    return _pdf_response(chord_render.render_pdf(songs), "pjesme_iz_baze")
+    return _pdf_response(chord_render.render_pdf(songs, datum=datum_ispisa.danas()), "pjesme_iz_baze")
 
 
 def song_to_editor(song):

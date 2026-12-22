@@ -24,6 +24,7 @@ from watermark import faded_png_from_bytes
 from pdf_to_word import (FONT_CHOICES, SECTION_LABELS, build_docx,
                          build_docx_compact, is_chord_line,
                          parse_pdf_detailed, song_compact_blocks)
+import datum_ispisa
 from pdf_writer import build_pdf, build_pdf_compact
 from songdb_web import bp as songdb_bp
 
@@ -226,6 +227,7 @@ def export_payload():
         return None, None, None, (
             jsonify(error=f"Previše pjesama (maksimum {MAX_SONGS})."), 400)
     options = parse_options(data.get("options"))
+    options["datum"] = datum_ispisa.danas()   # desno gore na svakoj stranici
     if options["watermark"]:
         raw = _decode_logo(data.get("logo"))
         if raw:
