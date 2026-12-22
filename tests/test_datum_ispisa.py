@@ -38,6 +38,13 @@ def _desno_gore(pdf_bytes, datum=DATUM):
                             for t, x, w in stranice)
 
 
+def test_hrvatska_slova_u_zaglavlju():
+    tekst = "22. 12. 2026. · sv. Ćiril i Metod · Đurđevdan · čšž"
+    pdf = chord_render.render_pdf([_song_v2()], datum=tekst)
+    assert _datumi(pdf)[0][0].replace(" ", "") == tekst.replace(" ", "")
+    assert chord_extract.extract(pdf)["songs"] == chord_extract.extract(chord_render.render_pdf([_song_v2()]))["songs"]
+
+
 def test_danas_hrvatski_oblik():
     d = datum_ispisa.danas()
     dan, mj, god, prazno = d.split(".")
@@ -100,7 +107,7 @@ def client(tmp_path, monkeypatch):
     monkeypatch.setenv("DB_PATH", str(tmp_path / "web.db"))
     monkeypatch.delenv("DB_PASSWORD", raising=False)
     monkeypatch.delenv("API_TOKEN", raising=False)
-    monkeypatch.setattr(datum_ispisa, "danas", lambda: DATUM)
+    monkeypatch.setattr(datum_ispisa, "tekst_ispisa", lambda d=None: DATUM)
     from app import app
     app.config["TESTING"] = True
     return app.test_client()

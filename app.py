@@ -227,7 +227,7 @@ def export_payload():
         return None, None, None, (
             jsonify(error=f"Previše pjesama (maksimum {MAX_SONGS})."), 400)
     options = parse_options(data.get("options"))
-    options["datum"] = datum_ispisa.danas()   # desno gore na svakoj stranici
+    options["datum"] = datum_ispisa.tekst_ispisa()   # desno gore na svakoj stranici
     if options["watermark"]:
         raw = _decode_logo(data.get("logo"))
         if raw:

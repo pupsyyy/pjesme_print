@@ -17,6 +17,7 @@ from datetime import datetime, timezone
 
 import chord_render
 import datum_ispisa
+import liturgija
 import opensans
 import songdb
 import transpose
@@ -264,6 +265,16 @@ def cover_pdf(setlist, datum=None):
         c.setFont(reg, 13)
         c.drawString(60, y, _hr_date(setlist["date"]))
         y -= 22
+        try:                                     # liturgijski dan mise
+            dan_mise = liturgija.opis(datetime.strptime(setlist["date"], "%Y-%m-%d").date())
+        except ValueError:
+            dan_mise = ""
+        if dan_mise:
+            c.setFont(reg, 11)
+            c.setFillGray(0.3)
+            c.drawString(60, y + 4, dan_mise[:110])
+            c.setFillGray(0)
+            y -= 18
     y -= 14
     for it in setlist["items"]:
         if y < 70:

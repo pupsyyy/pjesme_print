@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """
-Datum izrade dokumenta u gornjem desnom kutu svake ispisane stranice.
+Datum izrade dokumenta i katolički liturgijski dan u gornjem desnom kutu
+svake ispisane stranice, npr. "22. 12. 2026. · 4. tjedan došašća".
 
 Sitno i sivo, u gornjem rubu iznad sadržaja: PDF iz konvertera (klasični i
 kompaktni), Word izvoz, PDF iz baze (pjesma, odabrane pjesme, popis za misu).
@@ -17,22 +18,42 @@ POJAS = 26.0       # sadržaj stranice počinje najmanje ovoliko od vrha
 SIVA = 0.45
 
 
-def danas():
-    """Današnji datum po hrvatskom vremenu, npr. "22. 12. 2026."."""
+def _sad():
     try:
         from zoneinfo import ZoneInfo
-        now = datetime.now(ZoneInfo("Europe/Zagreb"))
+        return datetime.now(ZoneInfo("Europe/Zagreb"))
     except Exception:  # noqa: BLE001 — bez baze vremenskih zona: lokalno vrijeme
-        now = datetime.now()
-    return f"{now.day}. {now.month}. {now.year}."
+        return datetime.now()
+
+
+def hr_datum(d):
+    return f"{d.day}. {d.month}. {d.year}."
+
+
+def danas():
+    """Današnji datum po hrvatskom vremenu, npr. "22. 12. 2026."."""
+    return hr_datum(_sad())
+
+
+def tekst_ispisa(d=None):
+    """Redak za zaglavlje: datum ispisa · liturgijski dan (nedjelja ili tjedan
+    crkvene godine, svetkovina/blagdan/spomendan, svetac dana)."""
+    import liturgija
+
+    d = d or _sad().date()
+    opis = liturgija.opis(d)
+    return hr_datum(d) + (f" · {opis}" if opis else "")
 
 
 def nacrtaj(canvas, page_w, page_h, tekst, desni_rub):
     """Reportlab: datum desno gore, poravnat s desnom marginom sadržaja."""
     if not tekst:
         return
+    import opensans
+
+    reg, _bold = opensans.register()             # hrvatska slova (č, ć, đ)
     canvas.saveState()
-    canvas.setFont("Helvetica", VELICINA)
+    canvas.setFont(reg, VELICINA)
     canvas.setFillGray(SIVA)
     canvas.drawRightString(page_w - desni_rub, page_h - OD_VRHA, tekst)
     canvas.restoreState()

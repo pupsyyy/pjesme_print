@@ -269,3 +269,11 @@ pdf_writer klasični i kompaktni (gornja margina najmanje 26 pt kad je datum); W
 Uvoz (chord_extract.parse_page, pdf_to_word.parse_page) preskače znakove < 8,5 pt u gornjih 26 pt,
 pa ponovni uvoz ispisa daje istu pjesmu (test). tzdata u requirements (zoneinfo u slim slici).
 tests/test_datum_ispisa.py: 11 testova; ukupno 120 prolazi. VERSION 2026.12.22.
+Dopuna (isti dan): "dodaj i koja je crkvena nedjelja, svetac dana, blagdan ili svetkovina" (katolička).
+liturgija.py: uskrs() (gregorijanski računski postupak), prva nedjelja došašća, krštenje, vremena
+(došašće, božićno, kroz godinu 1 i 2, korizma, Veliki tjedan, vazmeno), pomični dani, NEPOMICNI
+(opći rimski kalendar + HR: Stepinac 10.2, Mandić 12.5, Ćiril i Metod 5.7, Marko Križevčanin 7.9,
+Tavelić 14.11, Merz 10.5, Kažotić 3.8), prvenstvo (nedjelje došašća/korizme/vazma, Gospodinova
+slavlja u nedjelju, 17.–24.12., korizma), premještanje 19.3/25.3/8.12. opis(d) -> redak za zaglavlje.
+Zaglavlje = datum_ispisa.tekst_ispisa() u Open Sansu (č, ć, đ). Naslovnica popisa: dan mise.
+tests/test_liturgija.py (31) + test_datum_ispisa (12): ukupno 151 prolazi.
