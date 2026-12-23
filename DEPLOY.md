@@ -150,6 +150,23 @@ Na serveru s malo RAM-a (2 GB) prepoznavanje može usporiti ostalo dok radi.
 se može poslati — i za ZIP s više PDF-ova. Veliki ZIP se obrađuje u jednom
 zahtjevu (do 15 min, gunicorn `--timeout 900`); Caddy nema ograničenje.
 
+### Objava nove verzije (print-deploy)
+
+`sudo print-deploy` na poslužitelju objavi zadnju verziju iz `main`: izgradi je dok stara radi, napravi kopiju
+baze, zamijeni kontejner i provjeri `/health`, početnu stranicu i broj pjesama. Ako nešto padne, sama vrati staru
+verziju. Uspjeh je redak `deploy OK (verzija, commit)`.
+
+Direktor (korisnik `agent`) smije pokrenuti samo tu naredbu, bez argumenata, kad je Josip jednom uključi:
+
+```bash
+sudo bash -c 'set -eo pipefail; cd /opt/pjesme_print; git fetch origin +refs/heads/main:refs/remotes/origin/main; git show origin/main:deploy/ukljuci-direktora.sh | bash'
+```
+
+- Isključivanje: `sudo rm /etc/sudoers.d/print-deploy`.
+- Verziju koja mijenja `docker-compose.yml` Direktor ne može objaviti (ta datoteka određuje što kontejner vidi na
+  poslužitelju). Pušta je Josip: `sudo print-deploy --dopusti-compose`.
+- Promjena same `deploy/print-deploy` vrijedi tek kad Josip ponovi naredbu za uključivanje.
+
 ### Korisne naredbe
 
 ```bash
@@ -157,7 +174,7 @@ docker compose ps               # stanje — mora pisati "Up (healthy)"
 docker compose logs -f          # logovi uživo
 docker compose restart          # restart
 docker compose down             # zaustavi
-git pull && docker compose up -d --build   # ažuriranje na novu verziju
+sudo print-deploy               # objava nove verzije (vidi gore)
 ```
 
 ---
