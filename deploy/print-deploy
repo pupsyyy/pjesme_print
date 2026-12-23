@@ -1,0 +1,143 @@
+#!/usr/bin/env bash
+# /usr/local/sbin/print-deploy — objava zadnje spojene verzije (grana main) na print.josip.cloud.
+#
+# Pokreće se kao root, a Direktor (korisnik agent) smije pokrenuti SAMO ovu naredbu, bez argumenata
+# (deploy/ukljuci-direktora.sh). Zato skripta ne vjeruje sadržaju repozitorija: docker-compose.yml određuje što
+# kontejner vidi na poslužitelju, pa njegovu promjenu mora pustiti Josip (--dopusti-compose).
+#
+# Redoslijed:
+#   1. provjere; stara verzija cijelo vrijeme radi;
+#   2. nova slika se izgradi dok stara još radi, pa kopija baze (data/backup);
+#   3. zamjena kontejnera i provjera: verzija na /health, početna stranica, broj pjesama;
+#   4. ako bilo što padne: vraća se stari kod i stara slika. Baza se ne vraća sama; ime kopije je u ispisu.
+#
+# Izlaz: 0 objavljeno ili već objavljeno, 1 greška (vraćeno staro), 2 odbijeno prije ikakve promjene.
+set -euo pipefail
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+export PATH
+umask 022
+
+APP=/opt/pjesme_print
+URL=http://127.0.0.1:8010
+BRAVA=/run/lock/print-deploy.lock
+CEKAJ=90
+PRIJE=pjesme_print-prije:latest
+
+odbij() { echo "!! ODBIJENO, ništa nije promijenjeno: $*" >&2; exit 2; }
+
+DOPUSTI_COMPOSE=0
+case "$#:${1:-}" in
+  0:) ;;
+  1:--dopusti-compose) DOPUSTI_COMPOSE=1 ;;
+  *) odbij "nepoznat argument (dopušteno: bez argumenata ili --dopusti-compose)" ;;
+esac
+[ "$(id -u)" = 0 ] || odbij "pokreni kao root: sudo print-deploy"
+
+exec 9>"$BRAVA"
+flock -n 9 || odbij "objava već traje"
+
+cd "$APP" || odbij "nema mape $APP"
+# Tko smije pisati u ovu mapu, mogao bi kroz docker-compose.yml postati root.
+for p in "$APP" "$APP/.git" "$APP/docker-compose.yml"; do
+  [ ! -L "$p" ] && [ "$(stat -c %u "$p")" = 0 ] || odbij "$p nije rootov"
+  [ $(( 0$(stat -c %a "$p") & 022 )) = 0 ] || odbij "u $p može pisati netko osim roota"
+done
+[ -d data ] && [ ! -L data ] || odbij "$APP/data nije obična mapa"
+
+g() { git -c core.hooksPath=/dev/null -c core.fsmonitor=false "$@"; }
+dc() { docker compose --project-directory "$APP" -f "$APP/docker-compose.yml" "$@"; }
+verzija() { curl -fsS --max-time 5 "$URL/health" 2>/dev/null | sed -n 's/.*"version" *: *"\([^"]*\)".*/\1/p'; }
+broj_pjesama() {
+  dc exec -T pjesme python -c \
+    'import sqlite3; print(sqlite3.connect("/app/data/pjesme.db").execute("SELECT COUNT(*) FROM songs").fetchone()[0])'
+}
+
+[ "$(g symbolic-ref --quiet --short HEAD || true)" = main ] || odbij "na poslužitelju nije izvučena grana main"
+g diff --quiet HEAD -- || odbij "na poslužitelju ima lokalnih izmjena: $(g diff --name-only HEAD -- | tr '\n' ' ')"
+
+g fetch --quiet origin +refs/heads/main:refs/remotes/origin/main || odbij "ne mogu dohvatiti novu verziju s GitHuba"
+STARI=$(g rev-parse HEAD)
+NOVI=$(g rev-parse refs/remotes/origin/main)
+g merge-base --is-ancestor "$STARI" "$NOVI" || odbij "main na GitHubu nije nastavak onoga što je na poslužitelju"
+
+STARA_V=$(verzija || true)
+NOVA_V=$(g show "$NOVI:VERSION" | tr -d '[:space:]')
+[[ "$NOVA_V" =~ ^[0-9A-Za-z._-]+$ ]] || odbij "datoteka VERSION nije ispravna"
+if [ "$STARI" = "$NOVI" ] && [ "$STARA_V" = "$NOVA_V" ]; then
+  echo "Već je na zadnjoj verziji: $NOVA_V ($(g rev-parse --short HEAD))."
+  exit 0
+fi
+
+# .env (lozinke) i data (baza) postoje samo na poslužitelju; git bi ih prepisao bez pitanja jer su u .gitignore.
+[ -z "$(g ls-tree --name-only "$NOVI" -- .env data)" ] || odbij "nova verzija donosi .env ili data"
+if [ "$DOPUSTI_COMPOSE" = 0 ] && ! g diff --quiet "$STARI" "$NOVI" -- docker-compose.yml; then
+  odbij "nova verzija mijenja docker-compose.yml. To pušta samo Josip: sudo print-deploy --dopusti-compose"
+fi
+
+STARA_SLIKA=$(docker inspect --format '{{.Image}}' pjesme_print) || odbij "kontejner pjesme_print ne postoji"
+IME_SLIKE=$(docker inspect --format '{{.Config.Image}}' pjesme_print)
+PJESAMA=$(broj_pjesama) || odbij "ne mogu pročitati bazu pjesama"
+[[ "$PJESAMA" =~ ^[0-9]+$ ]] || odbij "ne mogu pročitati bazu pjesama"
+echo "Objavljujem $NOVA_V ($(g rev-parse --short "$NOVI")); sada je ${STARA_V:-nepoznato} ($(g rev-parse --short "$STARI")), pjesama: $PJESAMA."
+
+# --------------------------------------------------------------------------------- od ovdje se nešto mijenja
+KOPIJA=""
+ZAMJENA=0
+vrati() {
+  local izlaz=$?
+  trap - EXIT
+  trap '' HUP INT TERM
+  [ "$izlaz" = 0 ] && exit 0
+  set +e
+  echo "!! Greška, vraćam staru verziju." >&2
+  local ok=1
+  g reset --quiet --hard "$STARI" || ok=0
+  docker tag "$STARA_SLIKA" "$IME_SLIKE" || ok=0
+  if [ "$ZAMJENA" = 1 ]; then
+    dc up -d --no-build --force-recreate >&2 || ok=0
+    cekaj_verziju "$STARA_V" || ok=0
+  fi
+  [ -n "$KOPIJA" ] && echo "!! Kopija baze prije objave: $APP/data/backup/$KOPIJA" >&2
+  if [ "$ok" = 1 ]; then echo "!! Vraćeno: ${STARA_V:-stara verzija}." >&2
+  else echo "!! VRAĆANJE NIJE USPJELO, stranica možda ne radi. Zovi Josipa." >&2; fi
+  exit 1
+}
+cekaj_verziju() {
+  local v="" i
+  for ((i = 0; i < CEKAJ; i++)); do
+    v=$(verzija || true)
+    if [ -n "$v" ] && { [ -z "$1" ] || [ "$v" = "$1" ]; }; then return 0; fi
+    sleep 1
+  done
+  echo "!! /health nakon $CEKAJ s: ${v:-ne odgovara}, očekivano ${1:-bilo koja verzija}" >&2
+  return 1
+}
+trap vrati EXIT
+trap 'exit 1' HUP INT TERM
+
+g merge --quiet --ff-only "$NOVI"
+dc build
+KOPIJA=$(dc exec -T pjesme python -c \
+  'import backup; print(backup.make_backup("/app/data/pjesme.db", "prije objave")["name"])')
+echo "  kopija baze: data/backup/$KOPIJA"
+
+ZAMJENA=1
+dc up -d --no-build
+cekaj_verziju "$NOVA_V"
+curl -fsS --max-time 20 -o /dev/null "$URL/"
+SADA=$(broj_pjesama)
+# netko može dodati pjesmu tijekom objave; manje ih ne smije biti
+[ "$SADA" -ge "$PJESAMA" ] || { echo "!! Pjesama je bilo $PJESAMA, sada $SADA." >&2; exit 1; }
+
+trap - EXIT HUP INT TERM
+# Prethodna slika ostaje pod imenom $PRIJE; ona od prije nje više ne treba (samo slike ove aplikacije).
+STARIJA=$(docker image inspect --format '{{.Id}}' "$PRIJE" 2>/dev/null || true)
+docker tag "$STARA_SLIKA" "$PRIJE" || true
+SADASNJA=$(docker inspect --format '{{.Image}}' pjesme_print || true)
+if [ -n "$STARIJA" ] && [ "$STARIJA" != "$STARA_SLIKA" ] && [ "$STARIJA" != "$SADASNJA" ]; then
+  docker rmi "$STARIJA" >/dev/null 2>&1 || true
+fi
+if ! g show "HEAD:deploy/print-deploy" | cmp -s - "$0"; then
+  echo "Napomena: deploy/print-deploy u repozitoriju je drukčiji od instaliranog; novi instalira Josip (DEPLOY.md)."
+fi
+echo "deploy OK ($NOVA_V, $(g rev-parse --short HEAD)), pjesama: $SADA"
