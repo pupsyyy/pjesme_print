@@ -55,6 +55,9 @@ broj_pjesama() {
 [ "$(g symbolic-ref --quiet --short HEAD || true)" = main ] || odbij "na poslužitelju nije izvučena grana main"
 g diff --quiet HEAD -- || odbij "na poslužitelju ima lokalnih izmjena: $(g diff --name-only HEAD -- | tr '\n' ' ')"
 
+# izravna usporedba: git diff se može zavarati oznakom u indeksu (assume-unchanged)
+g show HEAD:docker-compose.yml | cmp -s - docker-compose.yml || odbij "docker-compose.yml na poslužitelju je izmijenjen"
+
 g fetch --quiet origin +refs/heads/main:refs/remotes/origin/main || odbij "ne mogu dohvatiti novu verziju s GitHuba"
 STARI=$(g rev-parse HEAD)
 NOVI=$(g rev-parse refs/remotes/origin/main)

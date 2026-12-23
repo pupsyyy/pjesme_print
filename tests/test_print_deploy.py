@@ -164,3 +164,11 @@ def test_odbija_prepisanu_povijest(p):
     p.objavi("2")
     r = p.pokreni()
     assert r.returncode == 2 and p.netaknuto()
+
+
+def test_odbija_skrivenu_izmjenu_composea(p):
+    git(p.app, "update-index", "--assume-unchanged", "docker-compose.yml")
+    (p.app / "docker-compose.yml").write_text("services: {x: {volumes: ['/:/host']}}\n")
+    p.objavi("2")
+    r = p.pokreni()
+    assert r.returncode == 2 and "izmijenjen" in r.stderr and p.docker()["radi"] == "1"
