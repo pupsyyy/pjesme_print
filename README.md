@@ -21,6 +21,14 @@ urediš pjesme u pregledniku i preuzmeš **novi PDF ili Word**.
 - **Opcije**: font (Liberation Serif/Sans, FreeSerif/Sans — svi s punim
   hrvatskim dijakriticima), veličina teksta, broj stupaca, margine
 - **Izvoz**: PDF i Word (.docx)
+- **Datum ispisa i liturgijski dan**: svaka stranica ispisa (PDF i Word iz
+  konvertera, PDF iz baze i popis za misu) ima sitno gore desno datum izrade i
+  katolički liturgijski dan, npr. „22. 12. 2026. · 4. tjedan došašća“ ili
+  „8. 12. 2026. · 2. tjedan došašća · Bezgrešno začeće BDM (svetkovina)“.
+  Kalendar je ugrađen (`liturgija.py`): pomični dani od Uskrsa, opći rimski
+  kalendar s hrvatskim slavljima (Bogojavljenje 6. 1., Uzašašće i Tijelovo u
+  četvrtak). Naslovnica popisa za misu ispod datuma mise piše i liturgijski dan
+  te mise. Ponovni uvoz takvog PDF-a zaglavlje preskače.
 - **Vodeni žig**: logo blijedo iza teksta (ugrađeni Papa Band ili vlastiti
   PNG — „Postavi logo…", bijela pozadina se automatski ukloni; pamti se u
   pregledniku)
