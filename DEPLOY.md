@@ -163,6 +163,7 @@ sudo bash -c 'set -eo pipefail; cd /opt/pjesme_print; git fetch origin +refs/hea
 ```
 
 - Isključivanje: `sudo rm /etc/sudoers.d/print-deploy`.
+- Uključivanje ujedno zaključa mapu: `agent` u njoj smije čitati, ne i pisati. Ispis kaže kako vratiti stara prava.
 - Verziju koja mijenja `docker-compose.yml` Direktor ne može objaviti (ta datoteka određuje što kontejner vidi na
   poslužitelju). Pušta je Josip: `sudo print-deploy --dopusti-compose`.
 - Promjena same `deploy/print-deploy` vrijedi tek kad Josip ponovi naredbu za uključivanje.
