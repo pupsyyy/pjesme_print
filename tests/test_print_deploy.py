@@ -10,6 +10,7 @@ import pytest
 SKRIPTA = Path(__file__).resolve().parent.parent / "deploy" / "print-deploy"
 
 # Stanje lažnog Dockera: slike su {ime: id}, "radi" je id slike koja se vrti; id slike = verzija koda.
+# Kao na VPS-u A: slika nestane čim joj gradnja uzme zadnje ime, i dok se kontejner iz nje još vrti.
 DOCKER = r'''#!/usr/bin/env python3
 import json, os, sys
 S = os.environ["LAZNO"]; d = json.load(open(S)); a = sys.argv[1:]
@@ -32,7 +33,10 @@ if a[0] == "compose":
         kraj(0, 3 if d.get("pad") == "pjesme" and d["radi"] == "2" else 10)
 if a[0] == "inspect": kraj(0, d["radi"] if ".Image}}" in a[2] and "Config" not in a[2] else IME)
 if a[0] == "image": kraj(0, d["slike"][a[-1]]) if a[-1] in d["slike"] else kraj(1)
-if a[0] == "tag": d["slike"][a[2]] = a[1]; kraj()
+if a[0] == "tag":
+    izvor = d["slike"].get(a[1], a[1])
+    if izvor not in d["slike"].values(): print("No such image: " + a[1], file=sys.stderr); kraj(1)
+    d["slike"][a[2]] = izvor; kraj()
 if a[0] == "rmi": kraj()
 kraj(9)
 '''
