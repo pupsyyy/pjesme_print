@@ -86,6 +86,7 @@ echo "Objavljujem $NOVA_V ($(g rev-parse --short "$NOVI")); sada je ${STARA_V:-n
 # --------------------------------------------------------------------------------- od ovdje se nešto mijenja
 KOPIJA=""
 ZAMJENA=0
+SLIKA_SPREMLJENA=0
 vrati() {
   local izlaz=$?
   trap - EXIT
@@ -95,7 +96,7 @@ vrati() {
   echo "!! Greška, vraćam staru verziju." >&2
   local ok=1
   g reset --quiet --hard "$STARI" || ok=0
-  docker tag "$STARA_SLIKA" "$IME_SLIKE" || ok=0
+  if [ "$SLIKA_SPREMLJENA" = 1 ]; then docker tag "$PRIJE" "$IME_SLIKE" || ok=0; fi
   if [ "$ZAMJENA" = 1 ]; then
     dc up -d --no-build --force-recreate >&2 || ok=0
     cekaj_verziju "$STARA_V" || ok=0
@@ -118,6 +119,10 @@ cekaj_verziju() {
 trap vrati EXIT
 trap 'exit 1' HUP INT TERM
 
+# Stara slika mora dobiti svoje ime PRIJE gradnje: gradnja joj uzme sadašnje, a slika bez imena nestane i povratka nema.
+STARIJA=$(docker image inspect --format '{{.Id}}' "$PRIJE" 2>/dev/null || true)
+docker tag "$STARA_SLIKA" "$PRIJE"
+SLIKA_SPREMLJENA=1
 g merge --quiet --ff-only "$NOVI"
 dc build
 KOPIJA=$(dc exec -T pjesme python -c \
@@ -134,8 +139,6 @@ SADA=$(broj_pjesama)
 
 trap - EXIT HUP INT TERM
 # Prethodna slika ostaje pod imenom $PRIJE; ona od prije nje više ne treba (samo slike ove aplikacije).
-STARIJA=$(docker image inspect --format '{{.Id}}' "$PRIJE" 2>/dev/null || true)
-docker tag "$STARA_SLIKA" "$PRIJE" || true
 SADASNJA=$(docker inspect --format '{{.Image}}' pjesme_print || true)
 if [ -n "$STARIJA" ] && [ "$STARIJA" != "$STARA_SLIKA" ] && [ "$STARIJA" != "$SADASNJA" ]; then
   docker rmi "$STARIJA" >/dev/null 2>&1 || true
